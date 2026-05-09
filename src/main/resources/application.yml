@@ -1,0 +1,24 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:h2:mem:attestdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+app-attest:
+  app-id: "${TEAM_ID:TEAM_ID}.${BUNDLE_ID:BUNDLE_ID}"   # Set via env vars or replace with your actual Team ID and Bundle ID
+  environment: "development"                  # or "production"
+  challenge-ttl-seconds: 300                  # 5 minutes
+  apple-root-ca-path: "classpath:Apple_App_Attestation_Root_CA.pem"
