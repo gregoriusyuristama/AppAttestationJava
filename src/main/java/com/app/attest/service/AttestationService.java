@@ -27,7 +27,8 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * Core attestation verification service implementing Apple's App Attest protocol.
+ * Core attestation verification service implementing Apple's App Attest
+ * protocol.
  *
  * Performs the full 10-step verification of a CBOR attestation object:
  * 1. Decode CBOR attestation object
@@ -60,13 +61,15 @@ public class AttestationService {
      * Verify an attestation object from an iOS device and store the result.
      *
      * @param keyId             the key identifier from the client
-     * @param attestationObject raw CBOR attestation bytes (base64-decoded by caller)
+     * @param attestationObject raw CBOR attestation bytes (base64-decoded by
+     *                          caller)
      * @param challenge         the original challenge string sent to the client
-     * @param userId            the authenticated user ID to associate with this device
+     * @param userId            the authenticated user ID to associate with this
+     *                          device
      * @throws SecurityException if any verification step fails
      */
     public void verifyAndStore(String keyId, byte[] attestationObject,
-                               String challenge, String userId) {
+            String challenge, String userId) {
         try {
             // --- STEP 1: Decode CBOR attestation object ---
             CBORObject cbor = CBORObject.DecodeFromBytes(attestationObject);
@@ -85,7 +88,7 @@ public class AttestationService {
             for (int i = 0; i < x5cArray.size(); i++) {
                 byte[] certBytes = x5cArray.get(i).GetByteString();
                 certs.add((X509Certificate) cf.generateCertificate(
-                    new ByteArrayInputStream(certBytes)));
+                        new ByteArrayInputStream(certBytes)));
             }
 
             // --- STEP 3: Verify certificate chain to Apple Root CA ---
@@ -115,7 +118,7 @@ public class AttestationService {
             // --- STEP 7: Verify RP ID hash (first 32 bytes of authData) ---
             byte[] rpIdHash = Arrays.copyOfRange(authData, 0, 32);
             byte[] expectedRpIdHash = MessageDigest.getInstance("SHA-256")
-                .digest(appId.getBytes(StandardCharsets.UTF_8));
+                    .digest(appId.getBytes(StandardCharsets.UTF_8));
             if (!MessageDigest.isEqual(rpIdHash, expectedRpIdHash)) {
                 throw new SecurityException("RP ID hash mismatch. Check appId config.");
             }
@@ -132,10 +135,11 @@ public class AttestationService {
             String env = new String(aaguid, StandardCharsets.UTF_8).trim();
             // env is "appattestdevelop" or "appattestprod" (with null padding)
 
-            // --- STEP 10: Extract public key and store ---
+            // --- STEP 10: Extract public key and store (or update on re-attestation) ---
             PublicKey publicKey = credCert.getPublicKey();
 
-            DeviceAttestation attestation = new DeviceAttestation();
+            DeviceAttestation attestation = repository.findById(keyId)
+                    .orElse(new DeviceAttestation());
             attestation.setKeyId(keyId);
             attestation.setPublicKey(publicKey.getEncoded());
             attestation.setCounter(0);
@@ -155,7 +159,7 @@ public class AttestationService {
      * Verify the certificate chain: leaf → intermediate → Apple Root CA.
      */
     private void verifyCertificateChain(List<X509Certificate> certs,
-                                        X509Certificate rootCa) throws Exception {
+            X509Certificate rootCa) throws Exception {
         // Verify leaf is signed by intermediate
         X509Certificate leaf = certs.get(0);
         X509Certificate intermediate = certs.get(1);
@@ -171,10 +175,12 @@ public class AttestationService {
     }
 
     /**
-     * Extract the nonce from Apple's custom OID (1.2.840.113635.100.8.2) in the credential cert.
+     * Extract the nonce from Apple's custom OID (1.2.840.113635.100.8.2) in the
+     * credential cert.
      *
      * The extension value is DER-encoded:
-     *   OCTET STRING wrapping a SEQUENCE containing one context-tagged OCTET STRING (the nonce).
+     * OCTET STRING wrapping a SEQUENCE containing one context-tagged OCTET STRING
+     * (the nonce).
      */
     private byte[] extractNonceFromOID(X509Certificate cert) throws Exception {
         byte[] extensionValue = cert.getExtensionValue(ATTEST_OID);
@@ -182,7 +188,8 @@ public class AttestationService {
             throw new SecurityException("OID " + ATTEST_OID + " not found in credential cert");
         }
 
-        // Parse: outer OCTET STRING → ASN1 SEQUENCE → element[0] context-tagged → OCTET STRING
+        // Parse: outer OCTET STRING → ASN1 SEQUENCE → element[0] context-tagged → OCTET
+        // STRING
         ASN1InputStream asn1 = new ASN1InputStream(extensionValue);
         ASN1OctetString outer = (ASN1OctetString) asn1.readObject();
         asn1.close();
